@@ -51,11 +51,12 @@ static size_t write_callback(void *incoming_data, size_t size, size_t nmemb,
 void help_message() {
   fprintf(stderr,
           "use flags:\n"
-          "\t-u <url_addr>:       specify url address to JSON file|"
+          "\t-u <url_addr>:       specify url address |"
           " ex. -u https://192.168.0.1/end/point\n"
           "\t-f <filepath>:       specify output into existing absolute path |"
           " ex. -f /tmp/output.json | optional\n"
-          "\t-t <duration>:       duration until timeout in s | optional\n");
+          "\t-t <duration>:       duration until timeout in s | optional\n"
+          "\t-j                   enforce JSON-like validation\n");
 }
 
 int main(int argc, char **argv) {
@@ -68,6 +69,7 @@ int main(int argc, char **argv) {
   char *url_addr = NULL;
   char *filepath = NULL;
   int duration = 0;
+  int check_json = 0;
 
   // initializing struct values
   struct http_response_buffer chunk;
@@ -75,7 +77,7 @@ int main(int argc, char **argv) {
   chunk.size = 0;
 
   int flags;
-  while ((flags = getopt(argc, argv, "u:f:t:")) != -1)
+  while ((flags = getopt(argc, argv, "u:f:t:j")) != -1)
     switch (flags) {
     case 'u':
       url_addr = optarg;
@@ -85,6 +87,9 @@ int main(int argc, char **argv) {
       break;
     case 't':
       duration = atoi(optarg);
+      break;
+    case 'j':
+      check_json = 1;
       break;
     default:
       help_message();
@@ -123,12 +128,16 @@ int main(int argc, char **argv) {
   }
 
   if (chunk.size > 0) {
-    char first_char = chunk.data[0];
-    char last_char = chunk.data[chunk.size - 1];
-    int is_json = ((first_char == '{' && last_char == '}') ||
-                    (first_char == '[' && last_char == ']'));
+    int is_json = 1;
+    if(check_json) {
+      char first_char = chunk.data[0];
+      char last_char = chunk.data[chunk.size - 1];
+      is_json = ((first_char == '{' && last_char == '}') ||
+                   (first_char == '[' && last_char == ']'));
+    }
     if (!is_json) {
       fprintf(stderr, "Error: expecting a JSON file\n");
+      data_cleanup(&chunk);
       return 1;
     }
 
